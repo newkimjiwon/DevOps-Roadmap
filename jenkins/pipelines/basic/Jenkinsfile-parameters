@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+    
+    parameters {
+        string(name: 'NAME', defaultValue: 'World', description: 'Who should I greet?')
+        choice(name: 'ENVIRONMENT', choices: ['dev', 'staging', 'production'], description: 'Select environment')
+        booleanParam(name: 'RUN_TESTS', defaultValue: true, description: 'Run tests?')
+    }
+    
+    stages {
+        stage('Greeting') {
+            steps {
+                echo "Hello, ${params.NAME}!"
+                echo "Environment: ${params.ENVIRONMENT}"
+            }
+        }
+        
+        stage('Conditional Test') {
+            when {
+                expression { params.RUN_TESTS == true }
+            }
+            steps {
+                echo 'Running tests...'
+                sh 'echo "Test 1: PASSED"'
+                sh 'echo "Test 2: PASSED"'
+            }
+        }
+        
+        stage('Environment Specific') {
+            steps {
+                script {
+                    if (params.ENVIRONMENT == 'production') {
+                        echo 'Deploying to PRODUCTION - Extra caution!'
+                    } else {
+                        echo "Deploying to ${params.ENVIRONMENT}"
+                    }
+                }
+            }
+        }
+    }
+}

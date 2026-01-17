@@ -1,0 +1,69 @@
+pipeline {
+    agent any
+    
+    environment {
+        DOCKER_IMAGE = 'myapp'
+        DOCKER_TAG = "${BUILD_NUMBER}"
+        DOCKER_REGISTRY = 'docker.io'
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                // git branch: 'main', url: 'https://github.com/your-repo/your-app.git'
+            }
+        }
+        
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    echo "Building Docker image: ${DOCKER_IMAGE}:${DOCKER_TAG}"
+                    // docker.build("${DOCKER_IMAGE}:${DOCKER_TAG}")
+                    sh """
+                        echo "docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} ."
+                        echo "docker tag ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest"
+                    """
+                }
+            }
+        }
+        
+        stage('Test Image') {
+            steps {
+                echo 'Running container tests...'
+                sh """
+                    echo "docker run --rm ${DOCKER_IMAGE}:${DOCKER_TAG} npm test"
+                """
+            }
+        }
+        
+        stage('Push to Registry') {
+            steps {
+                script {
+                    echo "Pushing to ${DOCKER_REGISTRY}..."
+                    // docker.withRegistry("https://${DOCKER_REGISTRY}", 'docker-credentials') {
+                    //     docker.image("${DOCKER_IMAGE}:${DOCKER_TAG}").push()
+                    //     docker.image("${DOCKER_IMAGE}:latest").push()
+                    // }
+                    sh """
+                        echo "docker push ${DOCKER_REGISTRY}/${DOCKER_IMAGE}:${DOCKER_TAG}"
+                        echo "docker push ${DOCKER_REGISTRY}/${DOCKER_IMAGE}:latest"
+                    """
+                }
+            }
+        }
+    }
+    
+    post {
+        success {
+            echo "Docker image ${DOCKER_IMAGE}:${DOCKER_TAG} built and pushed successfully!"
+        }
+        failure {
+            echo 'Docker build failed!'
+        }
+        always {
+            echo 'Cleaning up...'
+            sh 'echo "docker system prune -f"'
+        }
+    }
+}
