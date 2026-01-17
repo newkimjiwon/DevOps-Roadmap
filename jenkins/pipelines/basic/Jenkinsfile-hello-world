@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+    
+    stages {
+        stage('Hello') {
+            steps {
+                echo 'Hello, Jenkins!'
+                echo 'This is my first pipeline'
+            }
+        }
+        
+        stage('Environment Info') {
+            steps {
+                echo "Job Name: ${env.JOB_NAME}"
+                echo "Build Number: ${env.BUILD_NUMBER}"
+                echo "Build ID: ${env.BUILD_ID}"
+                echo "Jenkins URL: ${env.JENKINS_URL}"
+            }
+        }
+        
+        stage('System Info') {
+            steps {
+                sh 'echo "Current User: $(whoami)"'
+                sh 'echo "Current Directory: $(pwd)"'
+                sh 'echo "Date: $(date)"'
+            }
+        }
+    }
+    
+    post {
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
+        }
+        always {
+            echo 'This runs regardless of the result.'
+        }
+    }
+}

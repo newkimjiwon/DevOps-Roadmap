@@ -1,0 +1,78 @@
+pipeline {
+    agent any
+    
+    environment {
+        APP_NAME = 'myapp'
+        NAMESPACE = 'production'
+        IMAGE_TAG = "${BUILD_NUMBER}"
+        KUBECONFIG = credentials('kubeconfig-prod')
+    }
+    
+    stages {
+        stage('Build & Push Image') {
+            steps {
+                echo 'Building and pushing Docker image...'
+                sh """
+                    echo "docker build -t ${APP_NAME}:${IMAGE_TAG} ."
+                    echo "docker push ${APP_NAME}:${IMAGE_TAG}"
+                """
+            }
+        }
+        
+        stage('Update K8s Manifest') {
+            steps {
+                script {
+                    echo "Updating Kubernetes deployment with new image tag..."
+                    sh """
+                        echo "sed -i 's|image: ${APP_NAME}:.*|image: ${APP_NAME}:${IMAGE_TAG}|' k8s/deployment.yaml"
+                    """
+                }
+            }
+        }
+        
+        stage('Deploy to Kubernetes') {
+            steps {
+                echo "Deploying to namespace: ${NAMESPACE}"
+                sh """
+                    echo "kubectl apply -f k8s/deployment.yaml -n ${NAMESPACE}"
+                    echo "kubectl apply -f k8s/service.yaml -n ${NAMESPACE}"
+                """
+            }
+        }
+        
+        stage('Verify Deployment') {
+            steps {
+                echo 'Verifying deployment...'
+                sh """
+                    echo "kubectl rollout status deployment/${APP_NAME} -n ${NAMESPACE}"
+                    echo "kubectl get pods -n ${NAMESPACE} -l app=${APP_NAME}"
+                """
+            }
+        }
+        
+        stage('Health Check') {
+            steps {
+                script {
+                    echo 'Running health check...'
+                    sh """
+                        echo "Waiting for pods to be ready..."
+                        echo "kubectl wait --for=condition=ready pod -l app=${APP_NAME} -n ${NAMESPACE} --timeout=300s"
+                    """
+                }
+            }
+        }
+    }
+    
+    post {
+        success {
+            echo "Deployment to ${NAMESPACE} successful!"
+            echo "Image: ${APP_NAME}:${IMAGE_TAG}"
+        }
+        failure {
+            echo 'Deployment failed! Rolling back...'
+            sh """
+                echo "kubectl rollout undo deployment/${APP_NAME} -n ${NAMESPACE}"
+            """
+        }
+    }
+}
